@@ -140,9 +140,7 @@ def serve_manga_reader(manga_id, filename="leitor.html"):
             if os.path.lexists(leitor_p):
                 os.remove(leitor_p)
             mobile_typesetter.make_offline_reader(folder, os.path.basename(folder))
-        except OSError:
-            pass
-        if not os.path.isfile(leitor_p):
+        except OSError:  # pasta só de leitura: nunca serve o leitor que já estava lá
             return "Não foi possível gerar o leitor desta pasta.", 404
 
     resp = send_from_directory(folder, filename)

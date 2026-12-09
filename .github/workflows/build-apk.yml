@@ -82,7 +82,7 @@ jobs:
 
             ### 🔍 Revisor da tradução (do PC v0.8.11)
             - Em cada página, balões com japonês/chinês/coreano na tradução, recusa da IA, fala longa demais para o balão, nome diferente da Ficha da Obra ou gênero trocado são revisados por uma segunda IA antes de escrever.
-            - A correção só entra se resolver o problema sem criar outro. No máximo 30 balões por capítulo (`revisor_max_baloes`); desligar com `"revisor": false`.
+            - A correção só entra se resolver o problema sem criar outro. No máximo 30 balões por capítulo. Gasta alguns pedidos a mais; liga/desliga em Configurações > Tradução.
 
             ### 📶 Falha de rede não é falta de cota (do PC v0.8.6)
             - Sem conexão, demora ou servidor da IA fora do ar: a página espera 1 minuto e tenta de novo (até 3 vezes), em vez de ficar no idioma original na hora.

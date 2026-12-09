@@ -32,7 +32,7 @@ Para rodar suavemente em qualquer smartphone moderno sem drenar bateria e sem so
    - "Colorir páginas" ou "Só colorir": o modelo ONNX (58 MB, baixado no primeiro uso) roda no ONNX Runtime para Android, e as técnicas de cor do PC (pele natural, retícula lisa, uma cor por peça) foram reescritas em NumPy (`mobile_color_merge.py`).
 8. **Revisor e texto dentro do balão (v1.0.17, sistema v0.8.12):**
    - Antes de escrever o texto, o app confere a página limpa e desloca o bloco (ou refaz a quebra) para nenhuma linha encostar no contorno do balão nem sair da página (`layout_guard.py`, o mesmo do PC).
-   - Revisor por página: balões com japonês na tradução, recusa da IA, fala longa demais, nome fora da Ficha ou gênero trocado passam por uma segunda IA; a correção só entra se resolver sem criar outro problema (até 30 balões por capítulo, `"revisor": false` desliga).
+   - Revisor por página: balões com japonês na tradução, recusa da IA, fala longa demais, nome fora da Ficha ou gênero trocado passam por uma segunda IA; a correção só entra se resolver sem criar outro problema (até 30 balões por capítulo; liga/desliga em Configurações > Tradução).
    - Sem rede ou com o servidor da IA fora do ar, a página espera 1 minuto e tenta de novo (até 3 vezes) em vez de ficar no original.
    - O leitor offline é sempre gerado pelo app e só serve imagens.
    - Ainda não veio do PC: envio ao NebulaFTP/SFTP (precisa de bibliotecas nativas que o app ainda não empacota).

@@ -64,6 +64,8 @@ def get_default_config():
         "auto_reader": True,
         "quota_fallback": "wait",  # sem cota: esperar e continuar (v1.0.15) em vez de deixar a página no original
         "context_pages": 2,  # falas das páginas anteriores no prompt
+        "revisor": True,  # v1.0.17: revisor por página (até revisor_max_baloes por capítulo)
+        "revisor_max_baloes": 30,
     }
 
 

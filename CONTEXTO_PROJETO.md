@@ -65,7 +65,7 @@ O sistema é dividido em submódulos cooperativos:
 * **Revisor por página**
   * Sintoma: japonês na tradução, recusa da IA, nome fora da Ficha ou fala longa saíam direto na página.
   * Causa: o celular não tinha revisão; no PC ela roda por capítulo, antes da diagramação.
-  * Solução: `mobile_revisor.review_page` roda entre a limpeza e a escrita de cada página, usando `revisor_regras.scan` e `revisor_llm.review` com `mobile_ficha.chat_text` (revisor = `revisor_model`/`lider_model`). `max_chars` é estimado pelo tamanho da área segura. Limite de 30 balões por capítulo; estado em `<saída>/.revisor/revisor_estado.json`. O contexto das próximas páginas leva a versão revisada.
+  * Solução: `mobile_revisor.review_page` roda entre a limpeza e a escrita de cada página, usando `revisor_regras.scan` e `revisor_llm.review` com `mobile_ficha.chat_text` (revisor = `revisor_model`/`lider_model`). `max_chars` é estimado pelo tamanho da área segura. Limite de 30 balões por capítulo; estado em `<saída>/.revisor/revisor_estado.json`. O contexto das próximas páginas leva a versão revisada. Liga/desliga: caixa "Revisor da tradução" em Configurações > Tradução (`"revisor"`, padrão ligado).
 * **Falha de rede**
   * Sintoma: sem conexão ou com 5xx, a página ficava no original na hora.
   * Causa: só erro de cota fazia esperar.
