@@ -130,11 +130,37 @@ def serve_manga_reader(manga_id, filename="leitor.html"):
     if not folder or not os.path.exists(folder):
         return "Obra não encontrada no leitor.", 404
 
-    leitor_p = os.path.join(folder, "leitor.html")
-    if filename == "leitor.html" and not os.path.exists(leitor_p):
-        mobile_typesetter.make_offline_reader(folder, os.path.basename(folder))
+    if not reader_file_allowed(filename):
+        return "Arquivo não permitido no leitor.", 404
+    if filename == "leitor.html":
+        # Sempre gerado pelo app: um leitor.html que veio junto com a pasta (download, cartão SD) rodaria
+        # aqui dentro com o token do Studio.
+        leitor_p = os.path.join(folder, "leitor.html")
+        try:
+            if os.path.lexists(leitor_p):
+                os.remove(leitor_p)
+            mobile_typesetter.make_offline_reader(folder, os.path.basename(folder))
+        except OSError:
+            pass
+        if not os.path.isfile(leitor_p):
+            return "Não foi possível gerar o leitor desta pasta.", 404
 
-    return send_from_directory(folder, filename)
+    resp = send_from_directory(folder, filename)
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    if filename != "leitor.html":
+        resp.headers["Content-Security-Policy"] = "sandbox; default-src 'none'"
+    return resp
+
+
+READER_EXTS = (".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".avif")
+
+
+def reader_file_allowed(filename):
+    """O leitor só serve o leitor.html gerado pelo app e imagens (nada de .html/.svg/.js de terceiros)."""
+    name = str(filename or "").replace("\\", "/")
+    if name == "leitor.html":
+        return True
+    return "/" not in name and not name.startswith(".") and name.lower().endswith(READER_EXTS)
 
 
 @library_bp.route("/api/drive/extract_all", methods=["POST"])

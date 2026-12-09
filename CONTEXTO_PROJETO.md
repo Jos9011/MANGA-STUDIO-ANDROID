@@ -7,7 +7,7 @@
 ## 1. Identificação Geral do Projeto
 
 * **Nome do Sistema:** **Manga Studio (PT-BR)**
-* **Versão Oficial Atual:** **`v0.8.4 Beta` (`0.8.4-beta`)** / APK Android: **`v1.0.16-mobile` (versionCode 17)**. A versão fica só em `mobile_version.py` (servidor e /api/config) e no `app/build.gradle`.
+* **Versão Oficial Atual:** **`v0.8.12 Beta` (`0.8.12-beta`)** / APK Android: **`v1.0.17-mobile` (versionCode 18)**. A versão fica só em `mobile_version.py` (servidor e /api/config) e no `app/build.gradle`.
 * **Autor / Proprietário:** **Jos9011**
 * **Objetivo:** Plataforma completa de scanlation automatizado de alta fidelidade para mangás (japonês), manhwas (coreano), manhuas (chinês) e quadrinhos em inglês/espanhol com destino em **Português do Brasil (PT-BR)**.
 * **Repositórios Oficiais no GitHub:**
@@ -55,6 +55,24 @@ O sistema é dividido em submódulos cooperativos:
 * **Android (v1.0.12):** como a IA Vision lê e traduz cada página numa chamada só, `mobile_ficha.py` anexa a ficha ao prompt da IA Vision, recebe o texto `original` de cada balão e roda o Líder no fim do capítulo, atualizando a ficha para os próximos.
 * `ficha_obra.py`, `ficha_caminho.py` e `lider_capitulo.py` são **cópias idênticas** nos dois repositórios: altere nos dois juntos (teste `TestSharedModulesInSync` compara quando `MANGA_PC_REPO` aponta para o repositório do PC).
 * Ficha em `.fichas_obra/<obra>.json` na pasta que contém os capítulos soltos ("Obra Ch.1", "Obra Ch.2").
+
+### A6. Revisor, texto dentro do balão e falha de rede (Android v1.0.17, sistema v0.8.12)
+* **Cópias idênticas do PC** (o teste `TestSharedModulesInSync` compara todas com `MANGA_PC_REPO`): `ficha_obra.py`, `ficha_caminho.py`, `lider_capitulo.py`, `chapter_context.py`, `quota_wait.py` (v0.8.5/0.8.6), `layout_guard.py` (v0.8.12), `revisor_regras.py` e `revisor_llm.py` (v0.8.11). Altere nos dois repositórios juntos.
+* **Texto fora do balão**
+  * Sintoma: linhas encostando no contorno ou saindo da página quando a caixa da IA Vision vinha deslocada.
+  * Causa: o bloco era centralizado na caixa e nada conferia o resultado.
+  * Solução: `mobile_layout.py` mede a página limpa (cinza tirado ANTES de escrever qualquer balão) e chama `layout_guard.guard_block`; `mobile_typesetter.fit_dialogue` refaz a quebra mais estreita quando preciso. Só confere o contorno se a área for clara (mediana >= 160); senão, só mantém dentro da página.
+* **Revisor por página**
+  * Sintoma: japonês na tradução, recusa da IA, nome fora da Ficha ou fala longa saíam direto na página.
+  * Causa: o celular não tinha revisão; no PC ela roda por capítulo, antes da diagramação.
+  * Solução: `mobile_revisor.review_page` roda entre a limpeza e a escrita de cada página, usando `revisor_regras.scan` e `revisor_llm.review` com `mobile_ficha.chat_text` (revisor = `revisor_model`/`lider_model`). `max_chars` é estimado pelo tamanho da área segura. Limite de 30 balões por capítulo; estado em `<saída>/.revisor/revisor_estado.json`. O contexto das próximas páginas leva a versão revisada.
+* **Falha de rede**
+  * Sintoma: sem conexão ou com 5xx, a página ficava no original na hora.
+  * Causa: só erro de cota fazia esperar.
+  * Solução: `mobile_page_retry.run_with_waits`: cota -> `quota_wait` como antes; rede/timeout/5xx em TODOS os provedores -> espera 1 min, até 3 vezes.
+* **Segurança (v0.8.9):** `/read/<id>/` sempre recria o `leitor.html`, só serve o leitor e imagens (com `nosniff` e CSP `sandbox` nas imagens); `make_offline_reader` escapa o título e os nomes; `escapeHtml`/`escapeQuotes` do `core.js` iguais aos do PC. A extração de ZIP/CBZ já era só de imagens (`mobile_archive.flat_names`).
+* **Não trazido do PC:** NebulaFTP/SFTP (v0.8.10), porque o `paramiko` precisa de `cryptography`/`bcrypt`/`pynacl` nativos no Chaquopy e o build não pôde ser testado aqui; `balloon_merge`/`ocr_recover` (v0.8.7/0.8.8), porque o celular não usa OCR nem OpenCV (a IA Vision já devolve a fala inteira por balão).
+* Testes: `tests/test_mobile_v1017.py`.
 
 ### A5. Visual novo e colorização (Android v1.0.16, sistema v0.8.4)
 * **Interface:** `studio/templates` (index + `partials/`), `studio/static/js` e `studio/static/css` são cópias da v0.8.4 do PC, com três mudanças:
@@ -130,5 +148,5 @@ O sistema é dividido em submódulos cooperativos:
   * Abrir o notebook `Colab_Manga_WebUI.ipynb` no Google Colab, selecionar GPU e executar as células.
   * O servidor sobe via Cloudflare Tunnel com token secreto criptográfico: `https://xxxx.trycloudflare.com/?token=SEU_TOKEN`.
 * **No Celular Android:**
-  * Instalar o APK gerado no GitHub Actions (`MANGA-STUDIO-ANDROID/releases/download/v1.0.16-mobile/app-debug.apk`).
+  * Instalar o APK gerado no GitHub Actions (`MANGA-STUDIO-ANDROID/releases/download/v1.0.17-mobile/app-debug.apk`).
   * O app roda um servidor Flask em segundo plano via Chaquopy na porta interna `8080` e abre a WebView nativa.

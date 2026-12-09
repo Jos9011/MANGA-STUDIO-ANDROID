@@ -169,7 +169,8 @@ class TestSharedModulesInSync(unittest.TestCase):
         if not pc or not os.path.isdir(pc):
             self.skipTest("defina MANGA_PC_REPO para comparar com o repositório do PC")
         here = os.path.join(os.path.dirname(__file__), "..", "app", "src", "main", "python")
-        for name in ("ficha_obra.py", "ficha_caminho.py", "lider_capitulo.py"):
+        for name in ("ficha_obra.py", "ficha_caminho.py", "lider_capitulo.py", "chapter_context.py", "quota_wait.py",
+                     "layout_guard.py", "revisor_regras.py", "revisor_llm.py"):
             with open(os.path.join(pc, name), encoding="utf-8") as a, open(os.path.join(here, name), encoding="utf-8") as b:
                 self.assertEqual(a.read(), b.read(), name)
 

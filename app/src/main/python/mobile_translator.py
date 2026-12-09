@@ -16,8 +16,10 @@ import mobile_config
 import mobile_ficha
 import mobile_drive_helper
 import mobile_image_io
+import mobile_layout
+import mobile_revisor
 import mobile_typesetter
-import quota_wait
+import mobile_page_retry
 from mobile_vision_api import PROMPT, call_vision_api, extract_json_bubbles, collect_keys  # noqa: F401
 
 IMG_EXTS = (".jpg", ".jpeg", ".png", ".webp", ".avif", ".bmp")
@@ -68,11 +70,13 @@ def box_to_pixels(box, sent_w, sent_h, real_w, real_h):
     return x0, y0, x1, y1
 
 
-def process_single_page(img_path, out_path, config, extra_prompt="", originals=None, pairs=None):
+def process_single_page(img_path, out_path, config, extra_prompt="", originals=None, pairs=None,
+                        state=None, page_num=0, notify=None):
     """
     Processa página: chama Vision, varre cavidades de balão e diagrama em PT-BR. Retorna nº de balões.
     extra_prompt: Ficha da Obra + contexto anexados ao prompt. originals: recebe os textos originais.
     pairs: recebe (original, tradução) para o contexto das próximas páginas.
+    state: estado do capítulo (liga o revisor da v1.0.17); sem ele a página sai sem revisão.
     """
     img_pil = mobile_image_io.open_rgb(img_path)  # Pillow ou decodificador nativo do Android
     b64, (sent_h, sent_w) = encode_image_base64(img_pil, config.get("max_image_dim", 1400))
@@ -96,11 +100,18 @@ def process_single_page(img_path, out_path, config, extra_prompt="", originals=N
             continue
         xmin, ymin, xmax, ymax = px
         img_pil, sbox = mobile_balloon_cleaner.clean_and_locate_balloon(img_pil, xmin, ymin, xmax, ymax)
-        if trans:
-            safe_regions.append((sbox, trans))
+        safe_regions.append((sbox, trans, str(item.get("original") or "").strip()))
 
+    if state is not None:
+        safe_regions = mobile_revisor.review_page(safe_regions, config, state, page_num, real_w, notify)
+        if pairs is not None:  # o contexto das próximas páginas leva a versão revisada
+            fixed = {o: t for _, t, o in safe_regions if o}
+            pairs[:] = [(o, fixed.get(o, t)) for o, t in pairs]
+    safe_regions = [(box, t) for box, t, _ in safe_regions if str(t or "").strip()]
+
+    gray = mobile_layout.page_gray(img_pil)  # página limpa, antes de escrever: base da conferência final
     for (sx0, sy0, sx1, sy1), trans in safe_regions:
-        img_pil = mobile_typesetter.render_dialogue_balloon(img_pil, trans, sx0, sy0, sx1, sy1)
+        img_pil = mobile_typesetter.render_dialogue_balloon(img_pil, trans, sx0, sy0, sx1, sy1, gray=gray)
 
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     img_pil.save(out_path, "JPEG", quality=92)
@@ -160,7 +171,8 @@ def translate_manga_folder(input_folder, output_folder=None, progress_cb=None):
         n_pers = len((ficha_ctx.get("ficha") or {}).get("personagens") or [])
         notify(0, f"📒 Ficha da obra carregada ({n_pers} personagem(ns)): nomes e gêneros vão no prompt.")
 
-    state = {"cfg": cfg}  # histórico de falas (contexto) e controle da espera de cota
+    state = {"cfg": cfg, "ficha_ctx": ficha_ctx,  # histórico de falas (contexto), espera de cota e revisor
+             "revisor_dir": mobile_revisor.state_dir(output_folder)}
 
     try:
         for idx, (in_p, out_name) in enumerate(pages):
@@ -217,35 +229,21 @@ def translate_manga_folder(input_folder, output_folder=None, progress_cb=None):
     return summary
 
 
-QUOTA_HINTS = ("429", "quota", "rate limit", "rate_limit", "resource_exhausted", "too many requests", "limit exceeded")
-
-
-def is_quota_error(err):
-    """Todas as IAs falharam por cota/limite (e não por página recusada ou resposta ruim)."""
-    low = str(err).lower()
-    return any(h in low for h in QUOTA_HINTS)
+is_quota_error = mobile_page_retry.is_quota_error  # compatibilidade com quem importava daqui
 
 
 def _translate_page_waiting_quota(in_p, out_p, cfg, ficha_prompt, originals, state, page_num, notify):
-    """Traduz uma página com as falas das páginas anteriores no prompt. Se TODAS as IAs estiverem sem cota,
-    espera a cota renovar e tenta de novo (o botão Parar continua valendo), em vez de deixar a página no original."""
-    attempt = 0
-    while True:
+    """Traduz uma página com as falas das páginas anteriores no prompt. Sem cota em TODAS as IAs, espera a
+    cota renovar; sem rede/servidor, espera 1 min (até 3 vezes). O botão Parar continua valendo."""
+    def attempt():
         ctx = chapter_context.build_block(state, cfg, current_page=page_num)
         prompt = "\n".join(p for p in (ficha_prompt, ctx) if p)
         pairs = []
-        try:
-            n = process_single_page(in_p, out_p, cfg, extra_prompt=prompt, originals=originals, pairs=pairs)
-            chapter_context.remember_page(state, page_num, pairs)
-            return n
-        except Exception as e:
-            skip = str(cfg.get("quota_fallback", "wait")).lower() in ("skip", "google")
-            if skip or not (is_quota_error(e) and quota_wait.should_wait(cfg, state)):
-                raise
-            state["_progress_hook"] = notify
-            # 1ª espera curta (pode ser só o limite por minuto); depois, de 10 em 10 minutos
-            quota_wait.wait_for_quota(state, str(e)[:160], interval=60 if attempt == 0 else quota_wait.INTERVAL)
-            attempt += 1
+        n = process_single_page(in_p, out_p, cfg, extra_prompt=prompt, originals=originals, pairs=pairs,
+                                state=state, page_num=page_num, notify=notify)
+        chapter_context.remember_page(state, page_num, pairs)
+        return n
+    return mobile_page_retry.run_with_waits(attempt, cfg, state, notify)
 
 
 def summary_message(summary):
