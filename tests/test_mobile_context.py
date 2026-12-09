@@ -102,6 +102,7 @@ class TestMobileContext(unittest.TestCase):
     def test_defaults(self):
         d = mobile_config.get_default_config()
         self.assertEqual((d["quota_fallback"], d["context_pages"]), ("wait", 2))
+        self.assertEqual((d["revisor"], d["revisor_max_baloes"]), (True, 30))
 
 
 if __name__ == "__main__":

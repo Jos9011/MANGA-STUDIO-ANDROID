@@ -224,6 +224,8 @@ function loadTranslationSettings() {
   set('cfg-context-pages', String(c.context_pages != null ? c.context_pages : 2));
   const chk = document.getElementById('cfg-gemini-chapter');
   if (chk) chk.checked = c.gemini_chapter !== false;
+  const rev = document.getElementById('cfg-revisor');
+  if (rev) rev.checked = c.revisor !== false;
 }
 
 function readTranslationSettings() {
@@ -232,4 +234,6 @@ function readTranslationSettings() {
   if (val('cfg-context-pages') !== null) currentConfig.context_pages = parseInt(val('cfg-context-pages'), 10);
   const chk = document.getElementById('cfg-gemini-chapter');
   if (chk) currentConfig.gemini_chapter = chk.checked;
+  const rev = document.getElementById('cfg-revisor');
+  if (rev) currentConfig.revisor = rev.checked;
 }

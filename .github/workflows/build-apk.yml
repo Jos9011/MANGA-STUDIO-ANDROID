@@ -58,12 +58,12 @@ jobs:
       - name: 📦 Preparar APK Final
         run: |
           mkdir -p build/outputs/apk/
-          cp app/build/outputs/apk/debug/app-debug.apk build/outputs/apk/MangaStudio-Mobile-v1.0.16.apk || true
+          cp app/build/outputs/apk/debug/app-debug.apk build/outputs/apk/MangaStudio-Mobile-v1.0.17.apk || true
 
       - name: 📤 Publicar APK como Artefato para Download
         uses: actions/upload-artifact@v4
         with:
-          name: MangaStudio-Mobile-v1.0.16-APK
+          name: MangaStudio-Mobile-v1.0.17-APK
           path: app/build/outputs/apk/debug/*.apk
           retention-days: 30
 
@@ -71,11 +71,26 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v1
         with:
-          tag_name: v1.0.16-mobile
-          name: "Manga Studio Mobile v1.0.16 APK (v0.8.4 Beta — visual novo e colorização)"
+          tag_name: v1.0.17-mobile
+          name: "Manga Studio Mobile v1.0.17 APK (v0.8.12 Beta — revisor e texto dentro do balão)"
           body: |
-            ## 📱 Manga Studio Mobile v1.0.16 — Sistema Oficial v0.8.4 Beta
+            ## 📱 Manga Studio Mobile v1.0.17 — Sistema Oficial v0.8.12 Beta
 
+            ### 📐 Texto dentro do balão (do PC v0.8.12)
+            - Antes de escrever, o app confere a página limpa: se alguma linha fosse encostar no contorno do balão ou sair da página, o bloco é deslocado o mínimo ou a quebra de linha é refeita mais estreita.
+            - Em fundo escuro ou sobre o desenho, só garante que o texto fique dentro da página.
+
+            ### 🔍 Revisor da tradução (do PC v0.8.11)
+            - Em cada página, balões com japonês/chinês/coreano na tradução, recusa da IA, fala longa demais para o balão, nome diferente da Ficha da Obra ou gênero trocado são revisados por uma segunda IA antes de escrever.
+            - A correção só entra se resolver o problema sem criar outro. No máximo 30 balões por capítulo. Gasta alguns pedidos a mais; liga/desliga em Configurações > Tradução.
+
+            ### 📶 Falha de rede não é falta de cota (do PC v0.8.6)
+            - Sem conexão, demora ou servidor da IA fora do ar: a página espera 1 minuto e tenta de novo (até 3 vezes), em vez de ficar no idioma original na hora.
+
+            ### 🔒 Segurança (do PC v0.8.9)
+            - O leitor offline é sempre gerado pelo app e só serve imagens; nomes de pastas com símbolos não viram código no leitor nem nos cartões da Biblioteca.
+
+            ### Inclui a v1.0.16: visual novo e colorização
             ### 🎨 Visual novo (o mesmo do PC v0.8.4)
             - Telas Traduzir, Biblioteca, Cotas de IA, Regras e Ajustes redesenhadas, com tema claro e escuro.
             - Google Drive continua na Biblioteca. A tela Traduzir mostra só o que funciona no celular (a leitura e a tradução são sempre por imagem, na nuvem).

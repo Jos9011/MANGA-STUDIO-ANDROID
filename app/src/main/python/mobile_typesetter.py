@@ -5,11 +5,14 @@ Usa fontes profissionais embutidas (Anime Ace / Shout), métrica de acentos PT-B
 Regra de Ouro: Coeso, modular e estritamente < 300 linhas.
 """
 
+import html
 import os
+import urllib.parse
 import zipfile
 from PIL import Image, ImageDraw, ImageFont
 
 import mobile_balloon_cleaner
+import mobile_layout
 
 FONTS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "studio", "fonts")
 
@@ -146,25 +149,11 @@ def wrap_balanced_lines(text, font, max_width, draw):
     return lines
 
 
-def render_dialogue_balloon(img_pil, text, xmin, ymin, xmax, ymax):
-    """Renderiza fala em PT-BR com fonte consistente, acentos sem colisão e centralização."""
-    clean = (text or "").strip().upper()
-    if not clean:
-        return img_pil
-
-    draw = ImageDraw.Draw(img_pil)
-    iw = img_pil.size[0]
-    box_w = max(24, int(xmax - xmin))
-    box_h = max(20, int(ymax - ymin))
-    target_w = max(24, int(box_w * 0.92))
-    target_h = max(20, int(box_h * 0.92))
-
-    font_path = select_mobile_font(clean)
-    base_fs = max(16, min(30, int(round(iw * 0.021))))
+def fit_dialogue(draw, clean, target_w, target_h, page_w, font_path):
+    """Maior letra (e entrelinha) em que a fala cabe na área. Devolve (font, linhas, altura da linha)."""
+    base_fs = max(16, min(30, int(round(page_w * 0.021))))
     max_fs = max(14, min(base_fs + 3, int(target_h * 0.44)))
-    min_fs = max(12, int(round(iw * 0.0115)))
-
-    best_font, best_lines, best_lh = None, [], 16.0
+    min_fs = max(12, int(round(page_w * 0.0115)))
     for lead in (1.22, 1.15):
         for fs in range(max_fs, min_fs - 1, -1):
             font = _load_font(font_path, fs)
@@ -173,28 +162,37 @@ def render_dialogue_balloon(img_pil, text, xmin, ymin, xmax, ymax):
                 continue
             lines = wrap_balanced_lines(clean, font, target_w, draw)
             if lines and (len(lines) * lh) <= target_h + 2.0:
-                best_font, best_lines, best_lh = font, lines, lh
-                break
-        if best_font:
-            break
+                return font, lines, lh
+    font = _load_font(font_path, 11)
+    return font, wrap_balanced_lines(clean, font, target_w, draw), measure_ptbr_line_height(draw, font, 1.14)
 
-    if not best_font:
-        best_font = _load_font(font_path, 11)
-        best_lh = measure_ptbr_line_height(draw, best_font, 1.14)
-        best_lines = wrap_balanced_lines(clean, best_font, target_w, draw)
 
+def render_dialogue_balloon(img_pil, text, xmin, ymin, xmax, ymax, gray=None):
+    """Renderiza fala em PT-BR com fonte consistente, acentos sem colisão e centralização.
+    gray: página limpa em cinza (mobile_layout.page_gray) para a conferência final da diagramação."""
+    clean = (text or "").strip().upper()
+    if not clean:
+        return img_pil
+
+    draw = ImageDraw.Draw(img_pil)
+    iw = img_pil.size[0]
+    target_w = max(24, int(max(24, int(xmax - xmin)) * 0.92))
+    target_h = max(20, int(max(20, int(ymax - ymin)) * 0.92))
+    font_path = select_mobile_font(clean)
+    best_font, best_lines, best_lh = fit_dialogue(draw, clean, target_w, target_h, iw, font_path)
     if not best_lines:
         return img_pil
 
     cx = (xmin + xmax) / 2.0
     cy = (ymin + ymax) / 2.0
-    total_h = len(best_lines) * best_lh
-    start_y = cy - (total_h / 2.0) + (best_lh / 2.0)
+    start_y = cy - (len(best_lines) * best_lh / 2.0) + (best_lh / 2.0)
+    if gray is not None:
+        cx, start_y, best_font, best_lines, best_lh, _state = mobile_layout.guard(
+            gray, draw, cx, start_y, (best_font, best_lines, best_lh), (xmin, ymin, xmax, ymax),
+            refit=lambda tw, _prof: fit_dialogue(draw, clean, max(24, int(tw)), target_h, iw, font_path))
 
     for i, line in enumerate(best_lines):
-        ly = start_y + i * best_lh
-        draw.text((cx, ly), line, font=best_font, fill=(15, 15, 15), anchor="mm")
-
+        draw.text((cx, start_y + i * best_lh), line, font=best_font, fill=(15, 15, 15), anchor="mm")
     return img_pil
 
 
@@ -213,8 +211,9 @@ def make_offline_reader(folder_path, title):
     exts = (".jpg", ".jpeg", ".png", ".webp")
     files = sorted([f for f in os.listdir(folder_path) if f.lower().endswith(exts)])
     html_path = os.path.join(folder_path, "leitor.html")
+    title = html.escape(str(title or ""))  # nome da pasta vai no HTML: sem escape, um nome podia virar script
 
-    html = f"""<!DOCTYPE html>
+    page = f"""<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
@@ -230,9 +229,10 @@ def make_offline_reader(folder_path, title):
 <div class="top-bar">📖 {title} ({len(files)} páginas)</div>
 """
     for fn in files:
-        html += f'<img class="page" src="{fn}" loading="lazy" alt="{fn}" />\n'
-    html += "</body></html>"
+        src = html.escape(urllib.parse.quote(fn), quote=True)
+        page += f'<img class="page" src="{src}" loading="lazy" alt="{html.escape(fn, quote=True)}" />\n'
+    page += "</body></html>"
 
     with open(html_path, "w", encoding="utf-8") as f:
-        f.write(html)
+        f.write(page)
     return html_path
